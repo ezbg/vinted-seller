@@ -77,6 +77,8 @@ L’archive est générée dans `release/vinted-phone-margin-extension.zip`.
 
 `npm run check:providers` est une vérification facultative en lecture seule des métadonnées des sources. Elle n’est pas incluse dans les tests ordinaires.
 
+Une intégration continue GitHub Actions (`.github/workflows/ci.yml`) lance les tests, le build et le packaging à chaque push et pull request. L’archive prête pour le Chrome Web Store est téléchargeable dans l’onglet **Actions**, section *Artifacts* du run.
+
 ## Confidentialité
 
 L’extension lit les informations affichées dans l’annonce afin d’établir une estimation. Elle transmet seulement les caractéristiques nécessaires de l’appareil aux parcours publics d’estimation d’Easy Cash et Cash Express. Elle ne transmet pas les données de compte Vinted, les coordonnées, les paiements ou les messages.
