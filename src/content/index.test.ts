@@ -100,4 +100,14 @@ describe('content script integration', () => {
     await vi.waitFor(() => expect(document.querySelector('.vpm-margin-badge')?.textContent).toBe('Scam'));
     history.pushState({}, '', '/');
   });
+  it('removes the badge when a recycled card no longer shows a phone', async () => {
+    const sendMessage = vi.fn((_message, callback: (reply: object) => void) => callback({ quote: 120, provider: 'Easy Cash', fetchedAt: Date.now() }));
+    vi.stubGlobal('chrome', { runtime: { sendMessage } });
+    document.body.innerHTML = '<div data-testid="item-box"><span id="t">iPhone 13 128 GB</span><span data-testid="item-price">100 €</span></div>';
+    await import('./index');
+    await vi.waitFor(() => expect(document.querySelector('.vpm-margin-badge')?.textContent).toBe('+9 €'));
+    document.querySelector('#t')!.textContent = 'Robe rouge';
+    await vi.waitFor(() => expect(document.querySelector('.vpm-margin-badge')).toBeNull());
+    expect(document.querySelector<HTMLElement>('[data-testid="item-box"]')!.title).toBe('');
+  });
 });

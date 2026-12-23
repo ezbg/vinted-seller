@@ -1,6 +1,6 @@
 import { hasSafetyExclusion, parseDevice } from '../domain/device';
 import { QUOTE_TTL_MS } from '../background/cache';
-import { BADGE_CLASS, collectSurfaces, fingerprint, mountBadge, mountScamBadge, renderMargin } from './vinted-dom';
+import { BADGE_CLASS, clearBadge, collectSurfaces, fingerprint, mountBadge, mountScamBadge, renderMargin } from './vinted-dom';
 
 const RECHECK_MS = 60_000;
 // Cash Express may need to create and clear a temporary basket. Eight seconds
@@ -58,18 +58,21 @@ async function evaluateSurface(surface: ReturnType<typeof collectSurfaces>[numbe
     return;
   }
   if (hasSafetyExclusion(surface.description ?? '')) {
+    clearBadge(surface.badgeHost ?? surface.host);
     completed.set(surface.host, initialFingerprint);
     return;
   }
   // Do this before parsing the model: a case labelled "iPhone 15" must not
   // be mistaken for an actual iPhone 15.
   if (!isPhoneCandidate(surface.text)) {
+    clearBadge(surface.badgeHost ?? surface.host);
     completed.set(surface.host, initialFingerprint);
     return;
   }
   // Vinted cannot show a meaningful purchase margin until a listed price has
   // rendered. Avoid both a provider journey and a misleading monetary pill.
   if (surface.itemPrice === undefined) {
+    clearBadge(surface.badgeHost ?? surface.host);
     completed.set(surface.host, initialFingerprint);
     return;
   }

@@ -34,4 +34,27 @@ describe('parseDevice', () => {
     expect(parseDevice('iPhone 7 sim HS')).toBeUndefined();
     expect(parseDevice('iPhone 11 pour pièces')).toBeUndefined();
   });
+  it('vetoes and grades on accented words', () => {
+    expect(parseDevice('iPhone 13 à réparer')).toBeUndefined();
+    expect(parseDevice('Écran iPhone 13')).toBeUndefined();
+    expect(parseDevice('écouteurs iPhone 13')).toBeUndefined();
+    expect(hasSafetyExclusion('Téléphone à réparer, ne charge plus')).toBe(true);
+    expect(parseDevice('iPhone 13 128 Go usé')?.condition).toBe('fair condition');
+    expect(parseDevice('iPhone 13 128 Go Satisfaisant')?.condition).toBe('fair condition');
+    expect(parseDevice('iPhone 13 128 Go Très bon état')?.condition).toBe('excellent condition');
+    expect(parseDevice('iPhone 13 128 Go Bon état')?.condition).toBe('good condition');
+  });
+  it('reads French terabytes and ignores the RAM size', () => {
+    expect(parseDevice('iPhone 15 Pro 1 To')?.storage).toBe(1024);
+    expect(parseDevice('Samsung Galaxy S22 8 Go RAM 256 Go')?.storage).toBe(256);
+  });
+  it('keeps Plus variants apart and normalises the spelling', () => {
+    expect(parseDevice('Samsung Galaxy S22 Plus 128 Go')?.model).toBe('Samsung Galaxy S22 Plus');
+    expect(parseDevice('Samsung Galaxy S22+ 128 Go')?.model).toBe('Samsung Galaxy S22+');
+    expect(parseDevice('Samsung Galaxy S22 + facture')?.model).toBe('Samsung Galaxy S22');
+    expect(parseDevice('IPHONE 13 PROMAX')?.model).toBe('iPhone 13 Pro Max');
+    expect(parseDevice('iphone xs max')?.model).toBe('iPhone XS Max');
+    expect(parseDevice('SAMSUNG GALAXY Z FLIP5')?.model).toBe('Samsung Galaxy Z Flip5');
+    expect(parseDevice('samsung galaxy a56 5g')?.model).toBe('Samsung Galaxy A56 5G');
+  });
 });

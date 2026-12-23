@@ -232,4 +232,57 @@ describe('valuation providers', () => {
     ]);
     expect((calls[1].init!.body as FormData).get('slug')).toBe('smartphone');
   });
+  const cashExpress = (redirect: string, model = 'iPhone 13') => {
+    const urls: string[] = [];
+    const replies: Record<string, unknown> = {
+      getBrands: { status: 'success', brands: [{ value: 'APPLE', label: 'Apple' }, { value: 'SAMSUNG', label: 'Samsung' }] },
+      getModels: { status: 'success', models: [{ value: 'S22', label: 'Galaxy S22' }, { value: 'S22PLUS', label: 'Galaxy S22 Plus' }, { value: 'I13', label: 'iPhone 13' }] },
+      getAttributes: { status: 'success', attributes: [{ value: '128Go', label: '128 Go' }] },
+      calculateGrade: { status: 'success' },
+      'add-to-cart': { status: 'redirect', redirect, basket_id: 'b1' },
+      'remove-product': { status: 'success' }
+    };
+    let chosen: unknown;
+    const request = async (input: RequestInfo | URL, init?: RequestInit) => {
+      urls.push(String(input));
+      const action = new URL(String(input)).searchParams.get('action');
+      if (action === 'add-to-cart') chosen = (init!.body as FormData).get('step2_fields[model]');
+      return new Response(action ? JSON.stringify(replies[action]) : '<div data-cart-item="b1"><b class="purchase-cart-item__price">210 €</b></div>');
+    };
+    const quote = new CashExpressProvider(request as typeof fetch).getQuote(parseDevice(model)!);
+    return { quote, urls, chosen: () => chosen };
+  };
+  it('resolves a relative Cash Express redirect and refuses a foreign one', async () => {
+    const relative = cashExpress('/revendre/panier');
+    await expect(relative.quote).resolves.toMatchObject({ amount: 210 });
+    expect(relative.urls).toContain('https://www.cashexpress.fr/revendre/panier');
+    const foreign = cashExpress('https://evil.example/panier');
+    await expect(foreign.quote).rejects.toThrow('unexpected origin');
+    expect(foreign.urls.every((url) => url.startsWith('https://www.cashexpress.fr/'))).toBe(true);
+    expect(foreign.urls.at(-1)).toContain('remove-product');
+  });
+  it('does not price a Galaxy S22+ as a Galaxy S22', async () => {
+    const plus = cashExpress('/revendre/panier', 'Samsung Galaxy S22+ 128 Go');
+    await plus.quote;
+    expect(plus.chosen()).toBe('S22PLUS');
+  });
+  it('survives malformed links, a colour containing "to" and an encoded thousands space', async () => {
+    const base = '/vendez/Smartphones/APPLE/iPhone%2013';
+    const request = async (input: RequestInfo | URL) => {
+      const url = String(input);
+      return new Response('<a href="http://[bad">x</a><a href="/100%">x</a>' + (url.includes('fiche-produit') ? '<b class="sell-price--price">1&nbsp;050,00</b>'
+        : url.includes('128%20Go') ? '<a href="/vendez/fiche-produit/x?grade=B">B</a>'
+          : url.includes('Coton') ? `<a href="${base}/Coton/128%20Go">128</a>` : `<a href="https://evil.example${base}/Coton">x</a><a href="${base}/Coton">c</a>`));
+    };
+    await expect(new EasyCashProvider(request as typeof fetch).getQuote(parseDevice('iPhone 13 128 Go')!)).resolves.toMatchObject({ amount: 1050 });
+  });
+  it('does not block the queue when a response body never ends', async () => {
+    vi.useFakeTimers();
+    try {
+      const request = async () => ({ ok: true, status: 200, text: () => new Promise<string>(() => undefined) });
+      const result = new EasyCashProvider(request as unknown as typeof fetch).getQuote(phone).catch((error: Error) => error.message);
+      await vi.advanceTimersByTimeAsync(8_000);
+      await expect(result).resolves.toBe('valuation request timed out');
+    } finally { vi.useRealTimers(); }
+  });
 });
