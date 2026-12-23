@@ -26,7 +26,7 @@ Extension Chrome qui affiche une estimation de marge de revente pour certains iP
 Deux possibilités :
 
 ```sh
-git clone https://github.com/<votre-compte>/vinted-seller.git
+git clone https://github.com/ezbg/vinted-seller.git
 cd vinted-seller
 ```
 
@@ -62,8 +62,9 @@ Les appareils pris en charge comprennent les iPhone (SE, mini, Plus, Pro et Pro 
 ## Développement
 
 ```sh
-npm install
+npm ci
 npm test
+npm run typecheck
 npm run build
 ```
 

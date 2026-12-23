@@ -11,9 +11,7 @@
   },
   "permissions": ["storage"],
   "host_permissions": [
-    "https://www.vinted.fr/*",
-    "https://www.vinted.com/*",
-    "https://*.easycash.fr/*",
+    "https://prix.easycash.fr/*",
     "https://www.cashexpress.fr/*"
   ],
   "background": { "service_worker": "background.js", "type": "module" },
