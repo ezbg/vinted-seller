@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { collectSurfaces, fingerprint, renderMargin } from './vinted-dom';
+import { collectSurfaces, euroNumber, fingerprint, renderMargin } from './vinted-dom';
 
 describe('Vinted DOM rendering', () => {
   it('renders exactly one signed badge on a dynamically-added catalogue card', () => {
@@ -125,5 +125,40 @@ describe('Vinted DOM rendering', () => {
   it('includes safety description changes in its fingerprint', () => {
     const base = { host: document.createElement('div'), text: 'iPhone 13', description: '', itemPrice: 100 };
     expect(fingerprint(base)).not.toBe(fingerprint({ ...base, description: 'virement bancaire' }));
+  });
+  it.each([
+    ['iPhone 15 Pro, Marque: Apple, 1\u00a0050,00\u00a0€, 1\u202f103,20\u00a0€', 1050, 1103.2],
+    ['iPhone 15 Pro, Marque: Apple, 1 050,00 €, 1 103,20 €', 1050, 1103.2],
+    ['iPhone 15 Pro, Marque: Apple, 1.050,00 €, 1.103,20 €', 1050, 1103.2],
+    ['iPhone 13 250 €', 250, undefined],
+    ['iPhone 13, 250,00 €, 5 €', 250, undefined]
+  ])('reads the prices of %s', (title, itemPrice, vintedTotal) => {
+    document.body.innerHTML = '<div data-testid="product-item-id-42"><a data-testid="product-item-id-42--overlay-link"></a></div>';
+    document.querySelector('a')!.title = title;
+    expect(collectSurfaces()[0]).toMatchObject({ itemPrice, vintedTotal });
+  });
+  it('reads a dedicated price with any thousands separator', () => {
+    for (const text of ['1 050,00 €', '1\u202f050 €', '1.050,00 €', '1050.00 €']) expect(euroNumber(text)).toBe(1050);
+    expect(euroNumber('Frais Vinted inclus 137,20 €')).toBe(137.2);
+    expect(euroNumber('gratuit')).toBeUndefined();
+  });
+  it('does not truncate the model row to a cheaper sibling', () => {
+    history.pushState({}, '', '/items/791-phone');
+    const read = (model: string) => {
+      document.body.innerHTML = `<main><section class="item-details"><h1>Téléphone</h1><div data-testid="item-price">130 €</div>
+        <div>Modèle</div><div>${model}</div><div>Stockage</div><div>1 To</div><div>État</div><div>Satisfaisant</div></section></main>`.replace(/>\s+</g, '><');
+      return collectSurfaces()[0].text;
+    };
+    expect(read('iPhone 16e')).toBe('iPhone 16e 1 To Satisfaisant');
+    expect(read('iPhone XS Max')).toBe('iPhone XS Max 1 To Satisfaisant');
+    expect(read('iPhone X')).toBe('iPhone X 1 To Satisfaisant');
+    expect(read('Galaxy S22+')).toBe('Galaxy S22+ 1 To Satisfaisant');
+    history.pushState({}, '', '/');
+  });
+  it('never interprets listing or provider text as HTML', () => {
+    const host = document.body.appendChild(document.createElement('div'));
+    renderMargin({ host, text: '', itemPrice: 100 }, 120, '<img src=x onerror=alert(1)>');
+    host.dispatchEvent(new MouseEvent('mouseenter'));
+    expect(host.querySelector('img')).toBeNull();
   });
 });

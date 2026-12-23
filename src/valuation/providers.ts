@@ -18,16 +18,21 @@ function decodeHtml(value: string): string {
 }
 
 function hrefs(html: string, filter: (href: string) => boolean): string[] {
-  return Array.from(html.matchAll(/href=["']([^"']+)["']/gi), (match) => decodeHtml(match[1]))
-    .filter(filter)
-    .map((href) => new URL(href, EASY_CASH_ORIGIN).href);
+  // One malformed link elsewhere on the page must not abort the whole journey,
+  // and the journey never leaves the estimator's own origin.
+  return Array.from(html.matchAll(/href=["']([^"']+)["']/gi), (match) => decodeHtml(match[1])).flatMap((href) => {
+    try {
+      const url = new URL(href, EASY_CASH_ORIGIN);
+      return url.origin === EASY_CASH_ORIGIN && filter(href) ? [url.href] : [];
+    } catch { return []; }
+  });
 }
 
 function capacityOf(url: string): number | undefined {
   const decoded = decodeURIComponent(url);
-  const match = decoded.match(/\/(\d+)\s*(?:Go|GB|TB|To)(?:[/?]|$)/i);
+  const match = decoded.match(/\/(\d+)\s*(Go|GB|TB|To)(?:[/?]|$)/i);
   if (!match) return undefined;
-  return /(?:TB|To)/i.test(decoded) ? Number(match[1]) * 1024 : Number(match[1]);
+  return /^T/i.test(match[2]) ? Number(match[1]) * 1024 : Number(match[1]);
 }
 
 function smallestCapacity(urls: string[]): string | undefined {
@@ -37,10 +42,10 @@ function smallestCapacity(urls: string[]): string | undefined {
 }
 
 function priceFromEasyCash(html: string): number | undefined {
-  const match = html.match(/sell-price--price[^>]*>\s*([0-9][0-9\s]*(?:[,.]\d{1,2})?)/i);
+  const match = html.replace(/&nbsp;|&#(?:160|8239);/gi, ' ').match(/sell-price--price[^>]*>\s*([0-9][0-9\s]*(?:[,.]\d{1,2})?)/i);
   if (!match) return undefined;
   const value = Number(match[1].replace(/\s/g, '').replace(',', '.'));
-  return Number.isFinite(value) ? value : undefined;
+  return Number.isFinite(value) && value > 0 ? value : undefined;
 }
 
 /** Uses Easy Cash's public, step-by-step estimation journey. */
@@ -58,9 +63,11 @@ export class EasyCashProvider implements ValuationProvider {
   constructor(private readonly request: FetchLike = (input, init) => fetch(input, init)) {}
 
   private async page(url: string): Promise<string> {
-    const response = await withinTimeout((signal) => this.request(url, { headers: { Accept: 'text/html' }, signal }));
-    if (!response.ok) throw new Error(`${this.name} returned ${response.status}`);
-    return response.text();
+    return withinTimeout(async (signal) => {
+      const response = await this.request(url, { headers: { Accept: 'text/html' }, signal });
+      if (!response.ok) throw new Error(`${this.name} returned ${response.status}`);
+      return response.text();
+    });
   }
 
   async getQuote(device: Device): Promise<Quote | undefined> {
@@ -113,19 +120,27 @@ export class CashExpressProvider implements ValuationProvider {
     // Cash Express routes estimator actions through the query string, with the
     // selection itself in multipart FormData. The same session owns the
     // temporary basket and its cleanup, hence credentials must be retained.
-    const response = await withinTimeout((signal) => this.request(`${CASH_EXPRESS_URL}?action=${encodeURIComponent(action)}`, {
-      method: 'POST', body, credentials: 'include', redirect: 'follow',
-      headers: { Accept: 'application/json, text/html', 'X-Requested-With': 'XMLHttpRequest' }, signal
-    }));
-    if (!response.ok) throw new Error(`${this.name} returned ${response.status}`);
-    const text = await response.text();
+    const text = await withinTimeout(async (signal) => {
+      const response = await this.request(`${CASH_EXPRESS_URL}?action=${encodeURIComponent(action)}`, {
+        method: 'POST', body, credentials: 'include', redirect: 'follow',
+        headers: { Accept: 'application/json, text/html', 'X-Requested-With': 'XMLHttpRequest' }, signal
+      });
+      if (!response.ok) throw new Error(`${this.name} returned ${response.status}`);
+      return response.text();
+    });
     try { return JSON.parse(text); } catch { return text; }
   }
 
-  private async page(url: string): Promise<string> {
-    const response = await withinTimeout((signal) => this.request(url, { credentials: 'include', headers: { Accept: 'text/html' }, signal }));
-    if (!response.ok) throw new Error(`${this.name} basket page returned ${response.status}`);
-    return response.text();
+  private async page(location: string): Promise<string> {
+    // The address comes from the response body: resolve relative paths against
+    // the estimator, and never send the session anywhere else.
+    const url = new URL(location, CASH_EXPRESS_URL);
+    if (url.origin !== new URL(CASH_EXPRESS_URL).origin) throw new Error(`${this.name} redirected to an unexpected origin`);
+    return withinTimeout(async (signal) => {
+      const response = await this.request(url.href, { credentials: 'include', headers: { Accept: 'text/html' }, signal });
+      if (!response.ok) throw new Error(`${this.name} basket page returned ${response.status}`);
+      return response.text();
+    });
   }
 
   private options(value: unknown): Array<Record<string, unknown>> {
@@ -173,7 +188,7 @@ export class CashExpressProvider implements ValuationProvider {
   }
 
   private modelOption(value: unknown, model: string): Record<string, unknown> | undefined {
-    const normalized = (label: string) => label.toLowerCase().replace(/^\s*samsung\s+/i, '').replace(/\b5g\b/g, '').replace(/[^a-z0-9]/g, '');
+    const normalized = (label: string) => label.toLowerCase().replace(/^\s*samsung\s+/i, '').replace(/\b5g\b/g, '').replace(/\+/g, 'plus').replace(/[^a-z0-9]/g, '');
     const target = normalized(model);
     return this.options(value).find((entry) => normalized(String(entry.name ?? entry.label ?? entry.text ?? entry.value ?? '')) === target);
   }

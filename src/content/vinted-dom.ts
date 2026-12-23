@@ -15,9 +15,17 @@ export interface ListingSurface {
   vintedTotal?: number;
 }
 
+// Thousands may be separated by a (narrow) no-break space, a dot or a comma. A
+// plain space counts only at the start of a field: in "iPhone 13 250 €" the 13
+// belongs to the model, not to the price.
+const pricePattern = /(?<!\d|\d[.,])((?<=(?:^|[,:;(])\s*)\d{1,3}(?: \d{3})+|\d{1,3}(?:[\u00a0\u202f.,]\d{3})+|\d+)(?:[,.](\d{1,2}))?\s*€/g;
+
+function euroAmounts(text: string): number[] {
+  return Array.from(text.matchAll(pricePattern), ([, whole, cents]) => Number(`${whole.replace(/\D/g, '')}.${cents ?? 0}`));
+}
+
 export function euroNumber(text: string): number | undefined {
-  const match = text.replace(/\s/g, '').match(/(\d+(?:[,.]\d{1,2})?)€/);
-  return match ? Number(match[1].replace(',', '.')) : undefined;
+  return euroAmounts(text.replace(/\s/g, ''))[0];
 }
 
 function priceFrom(root: ParentNode): number | undefined {
@@ -32,9 +40,9 @@ function totalFrom(root: ParentNode): number | undefined {
 }
 
 function pricesFromText(text: string): { itemPrice?: number; vintedTotal?: number } {
-  const prices = Array.from(text.matchAll(/(\d+(?:[,.]\d{1,2})?)\s*€/g), (match) => Number(match[1].replace(',', '.')));
-  if (prices.length < 1) return {};
-  return { itemPrice: prices[0], vintedTotal: prices.length > 1 ? prices[1] : undefined };
+  const [itemPrice, vintedTotal] = euroAmounts(text);
+  // An all-in total always exceeds the listed price; anything else is another amount.
+  return { itemPrice, vintedTotal: vintedTotal > itemPrice ? vintedTotal : undefined };
 }
 
 function listingText(root: HTMLElement): string {
@@ -102,8 +110,8 @@ function productSurface(documentRoot: Document): ListingSurface | undefined {
   const detailsText = productRegion.textContent ?? '';
   // Attribute rows are authoritative. The title is a fallback only when
   // Vinted has not hydrated a model row yet; description prose is safety-only.
-  const model = detailsText.match(/(?:mod[èe]le)\s*[:\-]?\s*((?:Samsung\s+)?Galaxy\s+(?:[AS]\d+(?:\s*(?:5G|FE|Ultra|Plus))?|Note\s*\d+(?:\s+Ultra)?|Z\s*(?:Flip|Fold)\s*\d+)|iPhone\s+(?:\d{1,2}(?:\s+(?:Pro(?:\s+Max)?|Plus|mini))?|SE(?:\s*\(?20(?:16|20|22)\)?)?|Air))/i)?.[1] ?? title?.textContent ?? '';
-  const storage = detailsText.match(/(?:capacit[ée]\s+de\s+stockage|stockage|m[ée]moire(?:\s+interne)?)\s*[:\-]?\s*(\d+\s*(?:Go|GB|TB))/i)?.[1] ?? '';
+  const model = detailsText.match(/(?:mod[èe]le)\s*[:\-]?\s*((?:Samsung\s+)?Galaxy\s+(?:[AS]\d+(?:\+|\s*(?:5G|FE|Ultra|Plus|Edge))?|Note\s*\d+(?:\s+Ultra)?|Z\s*(?:Flip|Fold)\s*\d+)|iPhone\s+(?:\d{1,2}(?:e(?!tat))?(?:\s+(?:Pro(?:\s+Max)?|Plus|mini))?|X(?:R|S(?!t)(?:\s+Max)?)?|SE(?:\s*\(?20(?:16|20|22)\)?)?|Air))/i)?.[1] ?? title?.textContent ?? '';
+  const storage = detailsText.match(/(?:capacit[ée]\s+de\s+stockage|stockage|m[ée]moire(?:\s+interne)?)\s*[:\-]?\s*(\d+\s*(?:Go|GB|TB|To))/i)?.[1] ?? '';
   const condition = detailsText.match(/(?:[ée]tat|condition)\s*[:\-]?\s*(très bon état|bon état|satisfaisant|neuf(?:\s+avec\s+[ée]tiquette|\s+sans\s+[ée]tiquette)?)/i)?.[1] ?? '';
   // The description has no stable test id on the current product page. The
   // details panel is bounded to this item and therefore safe for veto-only
@@ -164,6 +172,14 @@ export function mountBadge(host: HTMLElement, margin: number | undefined, provid
   else host.removeAttribute('title');
   badge.style.setProperty('background', state === 'positive' ? '#087f23' : state === 'negative' ? '#b42318' : '#667085', 'important');
   return badge;
+}
+
+/** Vinted recycles card nodes: a badge must not outlive the phone it described. */
+export function clearBadge(host: HTMLElement): void {
+  const badge = host.querySelector<HTMLElement>(`:scope > .${BADGE_CLASS}`);
+  if (!badge) return;
+  if (badge.dataset.provider) host.removeAttribute('title');
+  badge.remove();
 }
 
 /** A scam warning replaces the valuation badge, preserving one overlay per surface. */

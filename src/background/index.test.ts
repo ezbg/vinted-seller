@@ -53,4 +53,22 @@ describe('background valuation handler', () => {
     const response = await new Promise<{ quote?: number; provider?: string; fetchedAt?: number }>((resolve) => listener!({ type: 'GET_VALUATION', device: { brand: 'iphone', model: 'iPhone 13', storage: 128, condition: 'good condition' } }, {}, resolve));
     expect(response).toMatchObject({ quote: 210, provider: 'Easy Cash' });
   });
+  it('waits before asking the providers again after a failure', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      let listener: Listener | undefined;
+      const fetch = vi.fn(async () => new Response('', { status: 503 }));
+      vi.stubGlobal('fetch', fetch);
+      vi.stubGlobal('chrome', { storage: { local: { get: async () => ({}), set: vi.fn() } }, runtime: { onMessage: { addListener: (handler: Listener) => { listener = handler; } } } });
+      await import('./index');
+      const ask = () => new Promise<{ quote?: number }>((resolve) => listener!({ type: 'GET_VALUATION', device: { brand: 'iphone', model: 'iPhone 13', storage: 128, condition: 'good condition' } }, {}, resolve));
+      await ask();
+      expect(fetch).toHaveBeenCalledTimes(2);
+      expect((await ask()).quote).toBeUndefined();
+      expect(fetch).toHaveBeenCalledTimes(2);
+      vi.setSystemTime(Date.now() + 60_000);
+      await ask();
+      expect(fetch).toHaveBeenCalledTimes(4);
+    } finally { vi.useRealTimers(); }
+  });
 });

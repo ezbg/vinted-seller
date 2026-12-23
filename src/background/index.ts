@@ -11,15 +11,23 @@ const cache = new QuoteCache(
 const providers = [new EasyCashProvider(), new CashExpressProvider()];
 // Invalidate quotes parsed before Cash Express line-item extraction was fixed.
 const cacheKey = (device: Device) => `valuation:v2:${device.brand}:${device.model}:${device.storage ?? 'smallest'}:${device.condition}`;
+// Vinted mutates its grid constantly and every mutation re-evaluates the cards
+// without a quote. Pause before asking the providers again for the same phone;
+// shorter than the page's 60-second recheck so that one still goes through.
+const RETRY_DELAY_MS = 50_000;
+const retryAt = new Map<string, number>();
 const inFlight = new Map<string, Promise<Quote | undefined>>();
 
 async function loadQuote(key: string, device: Device): Promise<Quote | undefined> {
   let cached: Quote | undefined;
   try { cached = await cache.getFresh(key); } catch (error) { console.warn('valuation cache read unavailable', error); }
   if (cached) return cached;
+  if (Date.now() < (retryAt.get(key) ?? 0)) return undefined;
   const { quote, diagnostics } = await quotesWithDiagnostics(device, providers);
   diagnostics.forEach(({ provider, reason }) => console.warn(`valuation provider unavailable: ${provider}: ${reason}`));
-  if (quote) {
+  if (!quote) retryAt.set(key, Date.now() + RETRY_DELAY_MS);
+  else {
+    retryAt.delete(key);
     try { await cache.set(key, quote); } catch (error) { console.warn('valuation cache write unavailable', error); }
   }
   return quote;
