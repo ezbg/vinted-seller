@@ -1,65 +1,57 @@
-# Vinted Phone Margin
+<div align="center">
+  <picture><source media="(max-width: 600px)" srcset="assets/readme/banner-mobile.svg"><img src="assets/readme/banner.svg" alt="Vinted Phone Margin: La marge de revente estimée, sur chaque téléphone Vinted" width="100%"></picture>
+</div>
 
-Extension Chrome qui affiche une estimation de marge de revente pour certains iPhone et Samsung lorsque vous naviguez sur Vinted. Elle compare le prix de l’annonce à des estimations de reprise publiques d’Easy Cash et Cash Express.
+<br>
 
-> Projet indépendant de Vinted, Easy Cash et Cash Express. Les estimations sont indicatives et ne constituent pas une offre d’achat.
+<p align="center">
+  <picture><img src="assets/readme/step-1.svg" alt="1. Construis, npm install, npm run build" width="260"></picture>
+  <picture><img src="assets/readme/step-2.svg" alt="2. Charge dist, Dans chrome://extensions" width="260"></picture>
+  <picture><img src="assets/readme/step-3.svg" alt="3. Ouvre Vinted, La marge s’affiche" width="260"></picture>
+</p>
 
-## Ce que fait l’extension
+<p align="center">
+  <picture><img src="assets/readme/preview.svg" alt="Aperçu animé: Vinted Phone Margin" width="440"></picture>
+</p>
 
-- Identifie le modèle, l’état et le stockage du téléphone à partir des informations de l’annonce Vinted.
-- Consulte indépendamment les estimations de reprise d’Easy Cash et de Cash Express.
-- Affiche la meilleure marge estimée après déduction du prix de l’article, de la protection acheteur Vinted et de 5 € de livraison.
+L’extension Chrome compare le prix d’un iPhone ou d’un Samsung aux estimations de reprise publiques d’Easy Cash et de Cash Express. Elle garde la meilleure, après déduction du prix, de la protection acheteur et de 5 € de livraison.
 
-### Légende des indicateurs
+## Lire les badges
 
-| Indicateur | Signification |
+| Badge | Signification |
 | --- | --- |
-| Vert | La marge estimée est positive ou nulle. |
-| Rouge | La marge estimée est négative. |
-| `?` gris | L’extension ne peut pas donner une estimation fiable : modèle inconnu, informations insuffisantes, ou marge jugée anormalement élevée. |
-| `Scam` rouge | La description contient la mention exacte `virement bancaire`. L’extension n’effectue alors aucune estimation pour cette annonce. |
+| **Vert** | La marge estimée est positive ou nulle |
+| **Rouge** | La marge estimée est négative |
+| **`?` gris** | Pas d’estimation fiable : modèle inconnu, infos manquantes ou marge anormale |
+| **`Scam` rouge** | La description contient « virement bancaire », aucune estimation n’est faite |
 
-## Tutoriel : installer l’extension dans Chrome
+## Installation
 
-### 1. Télécharger le projet
-
-Deux possibilités :
+Il faut [Node.js](https://nodejs.org/) 20 ou plus récent.
 
 ```sh
 git clone https://github.com/ezbg/vinted-seller.git
 cd vinted-seller
-```
-
-Ou téléchargez le fichier ZIP depuis GitHub, décompressez-le puis ouvrez un terminal dans le dossier obtenu.
-
-### 2. Installer les dépendances et construire l’extension
-
-Node.js 20 ou une version plus récente est recommandé.
-
-```sh
 npm install
 npm run build
 ```
 
-La commande crée le dossier `dist`, qui contient l’extension prête à charger.
+1. Ouvre `chrome://extensions` et active le **Mode développeur**.
+2. Clique sur **Charger l’extension non empaquetée** et choisis le dossier `dist`.
+3. Ouvre ou actualise une annonce Vinted.
 
-### 3. Charger l’extension dans Chrome
+## Bon à savoir
 
-1. Ouvrez `chrome://extensions` dans Chrome.
-2. Activez le **Mode développeur** en haut à droite.
-3. Cliquez sur **Charger l’extension non empaquetée**.
-4. Sélectionnez le dossier `dist` du projet.
-5. Ouvrez ou actualisez une annonce Vinted compatible.
+- **Les marges sont indicatives.** Ce n’est pas une offre d’achat.
+- **L’extension ne fait que lire** : elle n’achète rien et n’envoie aucun message.
+- Seules les caractéristiques du téléphone partent vers Easy Cash et Cash Express. Jamais ton compte, tes paiements ou tes messages.
+- Appareils : iPhone et Samsung Galaxy S, Note, A, Z Flip et Z Fold.
 
-L’icône et la marge estimée doivent alors apparaître sur les annonces prises en charge. Après une modification du code, relancez `npm run build`, puis cliquez sur l’icône actualiser de l’extension dans `chrome://extensions`.
+## Plus de détails
 
-## Utilisation
-
-Parcourez normalement les annonces Vinted. L’extension ne modifie aucune annonce, n’envoie aucun message, ne réserve et n’achète aucun article. Elle lit seulement les informations nécessaires sur la page en cours pour calculer une estimation.
-
-Les appareils pris en charge comprennent les iPhone (SE, mini, Plus, Pro et Pro Max inclus) et plusieurs familles Samsung Galaxy : S, Note, A, Z Flip et Z Fold. Les accessoires, téléphones pour pièces, emballages seuls et annonces excluant le téléphone ne sont pas valorisés.
-
-## Développement
+<details>
+<summary><b>Développement</b></summary>
+<br>
 
 ```sh
 npm ci
@@ -68,7 +60,7 @@ npm run typecheck
 npm run build
 ```
 
-Pour créer une archive destinée au Chrome Web Store :
+Pour créer une archive destinée au Chrome Web Store :
 
 ```sh
 npm run package:chrome
@@ -80,8 +72,26 @@ L’archive est générée dans `release/vinted-phone-margin-extension.zip`.
 
 Une intégration continue GitHub Actions (`.github/workflows/ci.yml`) lance les tests, le build et le packaging à chaque push et pull request. L’archive prête pour le Chrome Web Store est téléchargeable dans l’onglet **Actions**, section *Artifacts* du run.
 
-## Confidentialité
+</details>
 
-L’extension lit les informations affichées dans l’annonce afin d’établir une estimation. Elle transmet seulement les caractéristiques nécessaires de l’appareil aux parcours publics d’estimation d’Easy Cash et Cash Express. Elle ne transmet pas les données de compte Vinted, les coordonnées, les paiements ou les messages.
+<details>
+<summary><b>Annonces ignorées</b></summary>
+<br>
 
-Les détails de publication Chrome Web Store sont disponibles dans [docs/chrome-web-store-listing.fr.md](docs/chrome-web-store-listing.fr.md).
+Les accessoires, téléphones pour pièces, emballages seuls et annonces excluant le téléphone ne sont pas valorisés.
+
+</details>
+
+<details>
+<summary><b>Publication sur le Chrome Web Store</b></summary>
+<br>
+
+Les textes et réponses de confidentialité sont dans [docs/chrome-web-store-listing.fr.md](docs/chrome-web-store-listing.fr.md).
+
+</details>
+
+---
+
+<div align="center">
+  <sub>Projet indépendant de Vinted, Easy Cash et Cash Express · Fork de <a href="https://github.com/iimraane/vinted-seller">iimraane/vinted-seller</a></sub>
+</div>
